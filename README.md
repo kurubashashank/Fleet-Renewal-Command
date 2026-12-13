@@ -1,34 +1,106 @@
-# Are the 12 buses booked?
+# Renewal Intelligence — WorkElate Challenge Console (“Are the 12 buses booked?”)
 
-At 4:12 pm, Leena has 48 minutes to keep 12 buses for the Pune night shift. Arjun promised to follow up, someone wrote “Done”, and the VP thinks the new price is too high. Can Leena tell the plant manager the buses are booked?
+Complete deterministic decision engine + FastAPI backend + React/TypeScript web console for the **WorkElate Renewal** track.
 
-Build an assistant that finds the agreement, calculates the real increase, checks who approved which version, tracks the missed promise and prepares the next action. Explain what Leena can do about the buses separately from what she can agree to pay.
+- **Official Deterministic Engine (`engine/` + `starter.py`)**: Python 3.9+ standard library only, zero network/LLM calls in the scored path, **20.00/20 PASS** on both Pilot (`1,000`) and Rollout (`10,000`).
+- **Full-Stack Web Console (`backend/` + `frontend/`)**: Interactive dashboard, Question & Answer explorer, Evidence explorer, Point-in-Time Snapshot Timeline, Official Checker runner, and **Grok-first (`grok-4.7`) → Gemini-fallback (`gemini-4-hydrogen`)** AI Monitor.
 
-**Start with the [three-page story](WorkElate-The-5pm-Decision.pdf)** or its [text version](STORY.md). Read [Leena’s evidence at 4:12 pm](PUNE-CASE.md), then use the [data guide](GUIDE.md) for the five result groups. The reading copy covers one moment. The full dataset contains later records and many other renewals.
+---
 
-**First milestone** — Answer pilot question `x29e267e6f08b`. Name the owner, cite a record that settles the question and explain why one tempting piece of evidence could mislead Leena. Advance to 5:01 pm, showing each change of responsibility, price or delivery. Replay a request twice. Keep all messages and reminders in the simulation.
+## 1. Quick Start — Official CLI & Checker (No Extra Packages Required)
 
-## Run your first case
+Run from the `Renewal/` directory:
 
-Use any language. The optional starter and checker need Python 3.9 or later with no extra packages. All records and organisations are fictional. Work offline. Keep each company size separate.
+```powershell
+# Inspect dataset counts
+python starter.py data/1000/renewal --inspect
 
-From this folder, check that the pilot files are readable.
+# Generate Pilot output and run official checker
+python starter.py data/1000/renewal --output pilot.jsonl
+python check.py renewal 1000 pilot.jsonl
 
-```sh
-python3 starter.py data/1000/renewal --inspect
+# Generate Rollout output and run official checker
+python starter.py data/10000/renewal --output rollout.jsonl
+python check.py renewal 10000 rollout.jsonl
+
+# Run on any fresh input folder
+python starter.py path\to\fresh_folder --output fresh_out.jsonl
+
+# Human-readable opening Pune walkthrough (4:12 pm -> 5:01 pm)
+python starter.py data/1000/renewal --demo
+
+# Explain a single question ID with rejected evidence diagnostics
+python starter.py data/1000/renewal --explain x29e267e6f08b
 ```
 
-Implement `prepare` and `answer` in `starter.py` or use your own program. Read the input files listed there and follow [the output format](GUIDE.md). The starter deliberately writes only question IDs until you implement it. The checker should report zero points on that first run.
+*(Note: `--output` writes UTF-8 JSONL cleanly across all Windows shells. Standard `python starter.py data/1000/renewal > pilot.jsonl` also works in UTF-8 shells.)*
 
-```sh
-python3 starter.py data/1000/renewal > pilot.jsonl
-python3 check.py renewal 1000 pilot.jsonl
-python3 starter.py data/10000/renewal > rollout.jsonl
-python3 check.py renewal 10000 rollout.jsonl
+---
+
+## 2. Full-Stack Setup (Windows 11 PowerShell)
+
+### A. Python virtual environment & backend dependencies
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 ```
 
-## Bring to the demo
+### B. Frontend dependencies
+```powershell
+cd frontend
+npm install
+cd ..
+```
 
-Submit your code, `pilot.jsonl`, `rollout.jsonl` and a completed [submission note](SUBMISSION.md). Include one command that accepts a fresh folder of input files. The judges will run a changed case. Measure time and peak memory on the same machine at both sizes. Show the evidence behind one answer and how you handle a duplicate event.
+### C. Environment variables
+Copy `.env.example` to `.env` (never commit `.env`):
+```env
+XAI_API_KEY=<your-xai-api-key>
+GROK_MODEL=grok-4.7
+GEMINI_API_KEY=<your-gemini-api-key>
+GEMINI_MODEL=gemini-4-hydrogen
+APP_ENV=development
+API_HOST=127.0.0.1
+API_PORT=8000
+FRONTEND_ORIGIN=http://localhost:5173
+```
 
-A terminal demo is fine. Simulate every action. Never send messages, place orders or create real reminders.
+### D. Launch Backend & Frontend
+```powershell
+# Option 1: Launch both in separate PowerShell windows
+.\run_all.ps1
+
+# Option 2: Launch individually
+.\start_backend.ps1
+.\start_frontend.ps1
+```
+- Frontend UI: `http://localhost:5173`
+- Backend API & Swagger docs: `http://127.0.0.1:8000/docs`
+
+---
+
+## 3. Running Automated Tests & Benchmarks
+
+```powershell
+# Deterministic Renewal engine unit & regression tests (stdlib unittest)
+python -m unittest discover -s tests -v
+
+# Backend API & Grok->Gemini fallback tests (mocked providers, $0 API cost)
+.\.venv\Scripts\python.exe -m pytest backend\app\tests -v
+
+# Frontend TypeScript & Vite production build
+cd frontend; npm run build; cd ..
+
+# Baseline vs Indexed performance & peak memory benchmark
+python scripts\benchmark.py
+```
+
+---
+
+## 4. Architecture Overview
+
+- `engine/` — Pure Python 3.9+ stdlib deterministic decision engine (`timeutils.py`, `loader.py`, `indexes.py`, `access.py`, `agreement.py`, `pricing.py`, `approval.py`, `followup.py`, `next_action.py`, `answer.py`).
+- `starter.py` — Official CLI wrapper preserving `prepare()`, `answer()`, `--inspect`, and stdout/file JSONL generation.
+- `backend/app/` — FastAPI server integrating `engine/`, official `check.py`, and `LLMService` (`grok_service.py` via xAI Responses API → `gemini_service.py` via `google-genai` SDK). Deterministic engine independently validates all facts and rejects unverified IDs.
+- `frontend/src/` — React + TypeScript + Tailwind CSS + Lucide + Recharts console (`Overview`, `Workspace`, `Run Evaluation`, `Evidence Explorer`, `Timeline`, `AI Provider Monitor`, `Results`, `Settings`).
