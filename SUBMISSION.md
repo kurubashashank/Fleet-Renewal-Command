@@ -1,6 +1,6 @@
 # Team submission · Are the 12 buses booked?
 
-**Team** WorkElate Renewal Intelligence   **Members** Hackathon Engineering Submission
+**Team** WorkElate Renewal Intelligence   **Members** Kuruba Shashank
 
 ## How to reproduce the result
 
